@@ -725,18 +725,24 @@ mod tests {
     }
 
     fn table_schema() -> TableSchema {
-        TableSchema::new(vec![
-            TableField::new_from_column_id(
-                "a",
-                TableDataType::Nullable(Box::new(TableDataType::Number(NumberDataType::Int32))),
-                1,
-            ),
-            TableField::new_from_column_id(
-                "b",
-                TableDataType::Nullable(Box::new(TableDataType::String)),
-                2,
-            ),
-        ])
+        // Iceberg schemas keep field IDs in `column_id`; `TableSchema::new` would
+        // reassign them from 0.
+        TableSchema::new_from_column_ids(
+            vec![
+                TableField::new_from_column_id(
+                    "a",
+                    TableDataType::Nullable(Box::new(TableDataType::Number(NumberDataType::Int32))),
+                    1,
+                ),
+                TableField::new_from_column_id(
+                    "b",
+                    TableDataType::Nullable(Box::new(TableDataType::String)),
+                    2,
+                ),
+            ],
+            Default::default(),
+            3,
+        )
     }
 
     fn delete_batch(a: Vec<Option<i32>>, b: Vec<Option<&str>>) -> RecordBatch {
@@ -817,10 +823,22 @@ mod tests {
     fn test_equality_deletes_follow_field_id_after_rename() {
         // a (id 1) renamed to k, then b (id 2) renamed to a. The delete file still
         // stores the historical name `a` with field id 1 and value 3.
-        let table_schema = TableSchema::new(vec![
-            TableField::new_from_column_id("k", TableDataType::Number(NumberDataType::Int32), 1),
-            TableField::new_from_column_id("a", TableDataType::Number(NumberDataType::Int32), 2),
-        ]);
+        let table_schema = TableSchema::new_from_column_ids(
+            vec![
+                TableField::new_from_column_id(
+                    "k",
+                    TableDataType::Number(NumberDataType::Int32),
+                    1,
+                ),
+                TableField::new_from_column_id(
+                    "a",
+                    TableDataType::Number(NumberDataType::Int32),
+                    2,
+                ),
+            ],
+            Default::default(),
+            3,
+        );
         let field =
             arrow_schema::Field::new("a", arrow_schema::DataType::Int32, false).with_metadata(
                 HashMap::from([(PARQUET_FIELD_ID_META_KEY.to_string(), "1".to_string())]),
